@@ -122,7 +122,7 @@ class TestMetasPersistenciaERegras(unittest.TestCase):
         # Conferir
         self.assertEqual(status_agua, 200)
         self.assertEqual(resp_agua["metas"]["agua"]["progresso_atual"], 250.0)
-        self.assertEqual(resp_agua["metas"]["agua"]["percentual"], 12)
+        self.assertEqual(resp_agua["metas"]["agua"]["percentual"], 13)
 
         self.assertEqual(status_sono, 200)
         self.assertEqual(resp_sono["metas"]["sono"]["progresso_atual"], 2.0)

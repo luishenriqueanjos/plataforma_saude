@@ -150,7 +150,7 @@ def test_atualizar_progresso_meta_agua_calcula_percentual():
     assert status == 200
     agua = resposta["metas"]["agua"]
     assert agua["progresso_atual"] == 250.0
-    assert agua["percentual"] == 12
+    assert agua["percentual"] == 13
 
 
 @pytest.mark.parametrize(

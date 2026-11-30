@@ -10,7 +10,7 @@ Diagrama em `diagrams/dominio.mmd`.
 | Treino    | HU-01, HU-02, HU-04     | Representa uma sessão de treinamento realizada pelo usuário                      |
 | Exercício | HU-01, HU-02            | Representa um exercício realizado durante um treino                              |
 | Série     | HU-01, HU-02            | Armazena as repetições e a carga utilizadas em uma série                         |
-| Meta      | HU-03                   | Representa uma meta diária relacionada à água ou ao sono                         |
+| Meta      | HU-03                   | Representa uma meta diária de água ou sono e o progresso acumulado em direção a ela (`progresso_atual`)                         |
 
 ### Associações e multiplicidades
 
@@ -36,6 +36,8 @@ Os registros poderão ser excluídos conforme as regras definidas na implementa�
 ### Representação de tempo
 
 As datas dos treinos serão armazenadas como informação de data (`YYYY-MM-DD`), permitindo identificar quando cada sessão foi realizada e consultar o histórico.
+
+O backend valida que a data é real e está no formato `AAAA-MM-DD` (`RN-03`).
 
 ### Armazenamento de arquivos
 
@@ -120,3 +122,4 @@ Conferência realizada em 2026-10-15 pela equipe, comparando `Requisitos.md`, `P
 
 * 2026-09-17: primeira versão do `PROJETO.md`.
 * 2026-10-15: adicionada seção de conferência cruzada.
+* 2026-11-30: `META.progresso_atual` e `META_HISTORICO` incluídos em `dados.mmd`/`dominio.mmd`; validação de data (`RN-03`).
