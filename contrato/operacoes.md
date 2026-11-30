@@ -4,19 +4,30 @@
 
 - **Método e caminho:** `POST /api/treinos`
 - **Critérios atendidos:** `CA-01.1`, `CA-01.2`, `CA-02.1`, `CA-02.2`
-- **Corpo da requisição (JSON):**
+- **Corpo da requisição (JSON — formato único ou múltiplos exercícios):**
 
 ```json
 {
   "data": "2026-10-15",
-  "exercicio": "Supino reto",
-  "series": [
-    { "repeticoes": 10, "carga": 20 },
-    { "repeticoes": 10, "carga": 20 },
-    { "repeticoes": 10, "carga": 20 }
+  "exercicios": [
+    {
+      "nome": "Supino reto",
+      "series": [
+        { "repeticoes": 10, "carga": 20 },
+        { "repeticoes": 10, "carga": 20 }
+      ]
+    },
+    {
+      "nome": "Agachamento",
+      "series": [
+        { "repeticoes": 8, "carga": 60 }
+      ]
+    }
   ]
 }
 ```
+
+*(Também permanece compatível com o formato legado `{ "data", "exercicio", "series" }` para um único exercício.)*
 
 - **Respostas previstas:**
   - `201 Created`: treino salvo no banco e volume total calculado (exemplo em `contrato/exemplos/treino-criado.json`).
@@ -29,6 +40,15 @@
 - **Método e caminho:** `GET /api/treinos`
 - **Critérios atendidos:** `CA-01.3`, `CA-02.3`
 - **Resposta `200 OK`:** retorna a lista de treinos persistidos no banco, em ordem do mais recente para o mais antigo, com o respectivo volume total calculado.
+
+---
+
+## 2.1. Editar ou excluir treino registrado (`PUT` / `DELETE /api/treinos/<id>`)
+
+- **`PUT /api/treinos/<id>`:** atualiza data, exercícios e séries do treino existente (`200 OK`, `400 Bad Request` ou `404 Not Found`).
+- **`DELETE /api/treinos/<id>`:** exclui o treino e todas as séries/exercícios vinculados (`200 OK` ou `404 Not Found`).
+- **`GET /api/treinos/ultimo-exercicio?nome=...`:** recupera as séries da sessão mais recente do exercício informado para servir de referência no formulário.
+- **`GET /api/exercicios`:** lista os nomes únicos dos exercícios já cadastrados nos treinos para o autocomplete.
 
 ---
 
@@ -54,22 +74,53 @@
 ```
 
 - **Respostas previstas:**
-  - `201 Created`: metas gravadas na tabela `META` e progresso reiniciado em zero (`CA-03.1`).
-  - `400 Bad Request`: valores vazios ou menores/iguais a zero (`CA-03.3`).
+  - `201 Created`: metas gravadas na tabela `META` e progresso reiniciado em zero (`CA-03.1`; exemplo em `contrato/exemplos/metas-criadas.json`).
+  - `400 Bad Request`: valores vazios ou menores/iguais a zero (`CA-03.3`; exemplo em `contrato/exemplos/erro-meta-invalida.json`).
 
 ---
 
-## 5. Registrar progresso diário da meta (copo de água ou horas de sono)
+## 5. Registrar progresso diário da meta (água fracionada ou sono diário)
 
 - **Método e caminho:** `POST /api/metas/progresso`
-- **Critérios atendidos:** `CA-03.2`
+- **Critérios atendidos:** `CA-03.2`, `CA-03.3`
 - **Corpo da requisição (JSON):**
 
 ```json
 {
   "tipo": "agua",
-  "quantidade": 250
+  "quantidade": 250,
+  "modo": "somar"
 }
 ```
 
-- **Resposta `200 OK`:** atualiza a coluna `progresso_atual` na tabela `META` e retorna o novo percentual calculado.
+- **Modos aceitos:**
+  - `"somar"` *(padrão)*: soma `quantidade` ao `progresso_atual` (ideal para água ao longo do dia).
+  - `"definir"`: define diretamente `progresso_atual = quantidade` (ideal para registrar o total de horas dormidas no dia de uma só vez).
+- **Respostas previstas:**
+  - `200 OK`: atualiza a coluna `progresso_atual` na tabela `META` e retorna o novo percentual calculado (limitado a `100%` para exibição, mantendo o valor acumulado real).
+  - `400 Bad Request`: `tipo` diferente de `"agua"`/`"sono"`, `modo` inválido ou `quantidade` vazia, não numérica ou menor/igual a zero (`CA-03.3`).
+  - `404 Not Found`: meta diária correspondente ainda não cadastrada na tabela `META`.
+
+---
+
+## 5.1. Desfazer último registro de progresso (`POST /api/metas/desfazer`)
+
+- **Método e caminho:** `POST /api/metas/desfazer`
+- **Corpo da requisição (JSON):** `{ "tipo": "agua", "id": 12 }` (`id` opcional; se omitido, desfaz o último registro do `tipo`).
+- **Resposta `200 OK`:** remove o registro de `META_HISTORICO`, ajusta `progresso_atual` do dia e devolve o estado atualizado das metas.
+
+---
+
+## 6. Consultar histórico de metas de água e sono
+
+- **Método e caminho:** `GET /api/metas/historico?tipo=agua` *(filtro `tipo` opcional: `agua` ou `sono`)*
+- **Critérios atendidos:** `CA-03.1`, `CA-03.2`
+- **Resposta `200 OK`:** retorna `resumo_diario` (totais por data, meta diária, percentual e flag `atingida`) e `registros` (histórico detalhado em ordem do mais recente para o mais antigo).
+
+---
+
+## 7. Consultar evolução de cargas por exercício
+
+- **Método e caminho:** `GET /api/treinos/evolucao?exercicio=Supino%20reto`
+- **Critérios atendidos:** `CA-04.1`, `CA-04.2`
+- **Resposta `200 OK`:** retorna os exercícios disponíveis, a série cronológica por sessão (`carga_maxima`, `carga_media`, `volume_total`, `total_series`), resumo de variação e a flag `dados_suficientes` (`true` quando houver `>= 2` sessões; exemplo em `contrato/exemplos/evolucao-exercicio.json`).
