@@ -1,8 +1,8 @@
 # Operação
 
 ## Onde roda
-- Plataforma: _a preencher (ex.: Render)_. Produção recebe apenas tags; o `main` vai à homologação.
-- Banco: SQLite (arquivo). Em produção, o disco precisa ser persistente.
+- Plataforma: Render (plano gratuito), serviço web `plataforma_saude`, em https://plataforma-saude-q6w4.onrender.com. Produção recebe apenas tags; o `main` vai à homologação.
+- Banco: SQLite (arquivo). No plano gratuito do Render o disco é efêmero: os dados voltam ao estado inicial a cada reinício (aceito, dados sintéticos; decisão A-10).
 
 ## Configuração (variáveis de ambiente)
 | Variável | Uso | Padrão |
@@ -34,9 +34,9 @@ Não há tarefas agendadas.
 - Restauração de teste: _a registrar (data e tempo)_.
 
 ## Responsável pelos alertas
-_a preencher (nome)_
+Luis Henrique Anjos de Oliveira
 
 ## Histórico de implantações
 | Tag | Data | Responsável |
 | :--- | :--- | :--- |
-| _a preencher_ | | |
+| v1.0.0 | 2026-12-02 | Luis Henrique |
