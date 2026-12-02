@@ -30,6 +30,17 @@ erDiagram
         decimal valor_diario
     }
 
+    META_HISTORICO {
+        int id PK
+        int usuario_id PK
+        date data
+        string tipo
+        decimal quantidade
+        decimal valor_acumulado
+        decimal meta_diaria
+        string modo
+    }
+
     USUARIO ||--o{ TREINO : registra
     TREINO ||--|{ EXERCICIO : possui
     EXERCICIO ||--|{ SERIE : possui

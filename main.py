@@ -1,14 +1,18 @@
+import functools
 import json
 import math
 import os
 import sqlite3
 import sys
-from datetime import date
+import traceback
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
+VERSAO = os.environ.get("VERSAO", "desenvolvimento")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "treinos.db")
+DB_PATH = os.environ.get("URL_DO_BANCO") or os.path.join(BASE_DIR, "treinos.db")
 HTML_PATH = os.path.join(BASE_DIR, "prototipo", "index.html")
 
 
@@ -150,6 +154,33 @@ def calcular_1rm_epley(carga, repeticoes):
     return carga * (1.0 + (repeticoes / 30.0))
 
 
+def _numero_finito(valor):
+    """Converte para float. Levanta TypeError/ValueError se vazio, não numérico,
+    booleano, NaN ou infinito (RN-02)."""
+    if isinstance(valor, bool):
+        raise TypeError("booleano não é número")
+    numero = float(valor)
+    if not math.isfinite(numero):
+        raise ValueError("valor não finito")
+    return numero
+
+
+def _data_iso_valida(texto):
+    """RN-03: a data do treino deve ser uma data real no formato AAAA-MM-DD."""
+    try:
+        return datetime.strptime(texto, "%Y-%m-%d").date().isoformat() == texto
+    except ValueError:
+        return False
+
+
+def _percentual(progresso, meta):
+    """CA-03.2: percentual da meta, arredondado meio para cima (250/2000 = 12,5% -> 13%)
+    e limitado a 100. O round() do Python arredondaria 12,5 para 12."""
+    if meta <= 0:
+        return 0
+    return min(100, math.floor(progresso / meta * 100 + 0.5))
+
+
 def _validar_series(series_input):
     if not isinstance(series_input, list) or not series_input:
         return None, (
@@ -171,8 +202,8 @@ def _validar_series(series_input):
                 },
             )
         try:
-            rep = int(s.get("repeticoes"))
-            carga = float(s.get("carga"))
+            rep = _numero_finito(s.get("repeticoes"))
+            carga = _numero_finito(s.get("carga"))
         except (TypeError, ValueError):
             return None, (
                 400,
@@ -182,7 +213,7 @@ def _validar_series(series_input):
                 },
             )
 
-        if not math.isfinite(carga) or rep <= 0 or carga <= 0:
+        if rep <= 0 or carga <= 0:
             return None, (
                 400,
                 {
@@ -191,13 +222,23 @@ def _validar_series(series_input):
                 },
             )
 
-        series_validadas.append({"repeticoes": rep, "carga": carga})
+        if not rep.is_integer():
+            return None, (
+                400,
+                {
+                    "erro": "Dados inválidos.",
+                    "detalhe": "As repetições de cada série devem ser um número inteiro.",
+                },
+            )
+
+        series_validadas.append({"repeticoes": int(rep), "carga": carga})
 
     return series_validadas, None
 
 
 def _validar_payload_treino(dados):
-    data_treino = (dados.get("data") or "").strip()
+    data_bruta = dados.get("data")
+    data_treino = data_bruta.strip() if isinstance(data_bruta, str) else ""
     modo_multi = isinstance(dados.get("exercicios"), list)
 
     if not data_treino:
@@ -209,6 +250,19 @@ def _validar_payload_treino(dados):
                 {
                     "erro": "Dados incompletos.",
                     "detalhe": "Informe a data, o exercício e as séries antes de salvar o treino.",
+                },
+            ),
+        )
+
+    if not _data_iso_valida(data_treino):
+        return (
+            None,
+            None,
+            (
+                400,
+                {
+                    "erro": "Dados inválidos.",
+                    "detalhe": "A data do treino deve ser uma data válida no formato AAAA-MM-DD.",
                 },
             ),
         )
@@ -702,7 +756,7 @@ def obter_metas():
     for r in rows:
         valor = float(r["valor_diario"])
         progresso = float(r["progresso_atual"])
-        percentual = min(100, round((progresso / valor) * 100)) if valor > 0 else 0
+        percentual = _percentual(progresso, valor)
         metas[r["tipo"]] = {
             "id": r["id"],
             "tipo": r["tipo"],
@@ -968,11 +1022,7 @@ def obter_historico_metas(tipo_filtro=None):
         meta_diaria = float(r["meta_diaria"])
         valor_acumulado = float(r["valor_acumulado"])
         quantidade = float(r["quantidade"])
-        percentual = (
-            min(100, round((valor_acumulado / meta_diaria) * 100))
-            if meta_diaria > 0
-            else 0
-        )
+        percentual = _percentual(valor_acumulado, meta_diaria)
         registros.append(
             {
                 "id": r["id"],
@@ -1008,7 +1058,7 @@ def obter_historico_metas(tipo_filtro=None):
             info = por_data[data_str][tipo]
             total = round(info["total"], 2)
             meta_val = info["meta_diaria"]
-            pct = min(100, round((total / meta_val) * 100)) if meta_val > 0 else 0
+            pct = _percentual(total, meta_val)
             itens.append(
                 {
                     "tipo": tipo,
@@ -1027,6 +1077,26 @@ def obter_historico_metas(tipo_filtro=None):
     }
 
 
+def _responder_500_em_json(metodo):
+    """Erro inesperado responde 500 em JSON em vez de fechar a conexão sem resposta."""
+
+    @functools.wraps(metodo)
+    def envolvido(self):
+        try:
+            metodo(self)
+        except Exception:
+            traceback.print_exc()
+            self._send_json(
+                500,
+                {
+                    "erro": "Erro interno.",
+                    "detalhe": "Não foi possível processar a requisição.",
+                },
+            )
+
+    return envolvido
+
+
 class PlataformaHandler(BaseHTTPRequestHandler):
     def _send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -1037,12 +1107,19 @@ class PlataformaHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _read_json(self):
-        length = int(self.headers.get("Content-Length", 0))
-        raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+        """Lê o corpo da requisição. Corpo ausente, inválido ou que não seja
+        um objeto JSON vira {} (as validações respondem 400)."""
         try:
-            return json.loads(raw)
-        except json.JSONDecodeError:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
             return {}
+        if length <= 0:
+            return {}
+        try:
+            dados = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return {}
+        return dados if isinstance(dados, dict) else {}
 
     def _extrair_id_treino(self, path):
         prefixo = "/api/treinos/"
@@ -1053,9 +1130,21 @@ class PlataformaHandler(BaseHTTPRequestHandler):
             return int(sufixo)
         return None
 
+    @_responder_500_em_json
     def do_GET(self):
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
+
+        if parsed.path == "/saude":
+            try:
+                conn = get_connection()
+                conn.execute("SELECT 1")
+                conn.close()
+            except sqlite3.Error:
+                self._send_json(503, {"erro": "banco_indisponivel"})
+                return
+            self._send_json(200, {"situacao": "ok", "versao": VERSAO})
+            return
 
         if parsed.path in ("/", "/index.html"):
             with open(HTML_PATH, "rb") as f:
@@ -1083,6 +1172,7 @@ class PlataformaHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"erro": "Rota não encontrada."})
 
+    @_responder_500_em_json
     def do_POST(self):
         parsed = urlparse(self.path)
         dados = self._read_json()
@@ -1101,6 +1191,7 @@ class PlataformaHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"erro": "Rota não encontrada."})
 
+    @_responder_500_em_json
     def do_PUT(self):
         parsed = urlparse(self.path)
         treino_id = self._extrair_id_treino(parsed.path)
@@ -1111,6 +1202,7 @@ class PlataformaHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"erro": "Rota não encontrada."})
 
+    @_responder_500_em_json
     def do_DELETE(self):
         parsed = urlparse(self.path)
         treino_id = self._extrair_id_treino(parsed.path)
@@ -1129,5 +1221,7 @@ if __name__ == "__main__":
         init_db(reset=False)
         porta = int(os.environ.get("PORT", "5000"))
         print(f"Servidor iniciado em http://localhost:{porta}")
-        servidor = HTTPServer(("127.0.0.1", porta), PlataformaHandler)
+        servidor = HTTPServer(
+            (os.environ.get("HOST", "127.0.0.1"), porta), PlataformaHandler
+        )
         servidor.serve_forever()

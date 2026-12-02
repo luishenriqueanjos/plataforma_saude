@@ -9,7 +9,7 @@ Avaliação dos cinco fatores (Boehm e Turner):
 - Pessoal: primeira experiência em equipe — plano-dirigido
 - Cultura: ajuste tolerado, desde que registrado — ágil
 
-Compensação para o fator "criticidade": checklist de privacidade e segurança de dados de saúde revisado a cada marco, com anonimização/consentimento explícito documentado antes de qualquer coleta de novo dado sensível.
+Compensação para o fator "criticidade": checklist de privacidade e segurança de dados de saúde (`CHECKLIST_PRIVACIDADE.md`) revisado a cada marco, com anonimização/consentimento explícito documentado antes de qualquer coleta de novo dado sensível.
 
 Compensação para o fator "pessoal": artefatos escritos a cada marco e revisão obrigatória de toda contribuição.
 
@@ -52,3 +52,4 @@ Compensação para o fator "pessoal": artefatos escritos a cada marco e revisão
 - 2026-08-24: versão adaptada para o app de Hábitos Saudáveis e Treinos
 - 2026-10-08: adoção de integração frequente em ramos curtos e padronização da conferência cruzada antes da demonstração
 - 2026-11-05: inclusão da lista de verificação de revisão, métricas GQM (Cap. 10) e exigência da suíte automatizada na Definição de Pronto (Cap. 12)
+- 2026-11-30: criação do `CHECKLIST_PRIVACIDADE.md`, citado neste documento

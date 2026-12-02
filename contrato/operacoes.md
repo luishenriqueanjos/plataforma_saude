@@ -31,7 +31,7 @@
 
 - **Respostas previstas:**
   - `201 Created`: treino salvo no banco e volume total calculado (exemplo em `contrato/exemplos/treino-criado.json`).
-  - `400 Bad Request`: dados obrigatórios ausentes ou valores de repetições/carga menores ou iguais a zero (exemplo em `contrato/exemplos/erro-validacao.json`).
+  - `400 Bad Request`: dados obrigatórios ausentes (`"Dados incompletos."`), data fora do formato `AAAA-MM-DD` (`RN-03`), repetições não inteiras ou valores de repetições/carga menores ou iguais a zero, não numéricos ou não finitos (`"Dados inválidos."`; exemplo em `contrato/exemplos/erro-validacao.json`).
 
 ---
 
@@ -56,7 +56,7 @@
 
 - **Método e caminho:** `GET /api/metas`
 - **Critérios atendidos:** `CA-03.1`, `CA-03.2`
-- **Resposta `200 OK`:** retorna as metas diárias cadastradas na tabela `META` (`agua` em ml e `sono` em horas), o progresso acumulado no dia e o percentual concluído.
+- **Resposta `200 OK`:** retorna as metas diárias cadastradas na tabela `META` (`agua` em ml e `sono` em horas), o progresso acumulado no dia e o percentual concluído (arredondado meio para cima e limitado a `100`; 250 ml de 2000 ml = `13`).
 
 ---
 
@@ -124,3 +124,11 @@
 - **Método e caminho:** `GET /api/treinos/evolucao?exercicio=Supino%20reto`
 - **Critérios atendidos:** `CA-04.1`, `CA-04.2`
 - **Resposta `200 OK`:** retorna os exercícios disponíveis, a série cronológica por sessão (`carga_maxima`, `carga_media`, `volume_total`, `total_series`), resumo de variação e a flag `dados_suficientes` (`true` quando houver `>= 2` sessões; exemplo em `contrato/exemplos/evolucao-exercicio.json`).
+
+---
+
+## 8. Respostas comuns a todas as rotas
+
+- **Corpo ausente, inválido ou que não seja um objeto JSON:** tratado como `{}`; as validações de cada operação respondem `400`.
+- `404 Not Found`: rota inexistente, corpo `{ "erro": "Rota não encontrada." }`.
+- `500 Internal Server Error`: erro inesperado no servidor, corpo `{ "erro": "Erro interno.", "detalhe": "Não foi possível processar a requisição." }`.

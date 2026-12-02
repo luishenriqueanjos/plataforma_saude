@@ -84,12 +84,18 @@ O sistema também busca transformar os registros em informações úteis para o 
 - **Desenvolvimento (Lógica Estatística, Front-end & Qualidade):** Samuel Silva Andrade.
 
 ## Documentação e Artefatos do Projeto
+## Documentação e Artefatos do Projeto
+- [Descoberta do Problema (`Descoberta.md`)](Descoberta.md)
 - [Quadro de Tarefas (`QUADRO_TAREFAS.md`)](QUADRO_TAREFAS.md)
 - [Estratégia e Casos de Teste (`TESTES.md`)](TESTES.md)
 - [Requisitos (`Requisitos.md`)](Requisitos.md)
 - [Projeto e Modelagem (`PROJETO.md`)](PROJETO.md)
 - [Arquitetura (`ARQUITETURA.md`)](ARQUITETURA.md)
 - [Iterações e Dívida Técnica (`ITERACOES.md`)](ITERACOES.md)
+- [Processo de Desenvolvimento (`PROCESSO.md`)](PROCESSO.md)
+- [Guia de Contribuição (`CONTRIBUTING.md`)](CONTRIBUTING.md)
+- [Contrato da API (`contrato/operacoes.md`)](contrato/operacoes.md)
+- [Checklist de Privacidade (`CHECKLIST_PRIVACIDADE.md`)](CHECKLIST_PRIVACIDADE.md)
 
 ## Como Executar
 

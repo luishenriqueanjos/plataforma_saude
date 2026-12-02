@@ -4,7 +4,7 @@ flowchart LR
     end
     subgraph Backend["Backend (Python / main.py)"]
         direction TB
-        R["Rotas da API (/api/treinos)"] --> D["Domínio (Validação e Cálculo de Volume)"] --> P["Persistência (SQLite)"]
+        R["Rotas da API (/api/treinos, /api/metas)"]
     end
     B[("Banco de Dados (treinos.db)")]
     Navegador <-->|"Requisição e Resposta (JSON)"| Backend
