@@ -3,7 +3,7 @@
 Formato: `## [versão] - data`. Seções: Adicionado, Alterado, Corrigido.
 Escrito para quem usa o sistema; refatorações não entram.
 
-## [Não lançado]
+## [1.0.0] - 2026-12-02
 
 ### Adicionado
 - Verificação de saúde `GET /saude`, que informa a versão em execução.
