@@ -9,8 +9,10 @@ from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
+VERSAO = os.environ.get("VERSAO", "desenvolvimento")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "treinos.db")
+DB_PATH = os.environ.get("URL_DO_BANCO") or os.path.join(BASE_DIR, "treinos.db")
 HTML_PATH = os.path.join(BASE_DIR, "prototipo", "index.html")
 
 
@@ -1133,6 +1135,17 @@ class PlataformaHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
 
+        if parsed.path == "/saude":
+            try:
+                conn = get_connection()
+                conn.execute("SELECT 1")
+                conn.close()
+            except sqlite3.Error:
+                self._send_json(503, {"erro": "banco_indisponivel"})
+                return
+            self._send_json(200, {"situacao": "ok", "versao": VERSAO})
+            return
+
         if parsed.path in ("/", "/index.html"):
             with open(HTML_PATH, "rb") as f:
                 content = f.read()
@@ -1208,5 +1221,7 @@ if __name__ == "__main__":
         init_db(reset=False)
         porta = int(os.environ.get("PORT", "5000"))
         print(f"Servidor iniciado em http://localhost:{porta}")
-        servidor = HTTPServer(("127.0.0.1", porta), PlataformaHandler)
+        servidor = HTTPServer(
+            (os.environ.get("HOST", "127.0.0.1"), porta), PlataformaHandler
+        )
         servidor.serve_forever()

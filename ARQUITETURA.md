@@ -50,13 +50,16 @@ Operações documentadas em `contrato/operacoes.md`, com exemplos de respostas J
 | A-03 | Regra de cálculo de volume e validação no Backend      | Calcular apenas no JavaScript    | Garantir que nenhum treino inválido entre no banco mesmo se a requisição vier fora da tela | Toda confirmação de treino exige uma requisição HTTP ao servidor | Aceita   |
 | A-04 | Comunicação por API REST JSON (`/api/treinos`, `/api/metas` e rotas derivadas; ver `contrato/operacoes.md`) | Renderizar toda página recarregando HTML | Permite manter o protótipo navegável fluido consumindo dados reais do servidor     | Necessidade de manter o contrato JSON sincronizado               | Aceita   |
 | A-05 | Erro inesperado no servidor responde `500` em JSON (`"Erro interno."`) | Deixar a conexão cair sem resposta | A tela consegue exibir uma mensagem em vez de ficar sem retorno, e o servidor continua de pé | O detalhe técnico fica só no terminal do servidor | Aceita   |
+| A-10 | Plataforma como serviço: Render (plano gratuito), com implantação a partir do GitHub | Servidor próprio (VPS) | Sem administração de servidor; configuração por variáveis de ambiente | Disco efêmero: o SQLite volta ao estado inicial a cada reinício; aceito porque os dados da demonstração são sintéticos | Aceita |
+| A-11 | CI/CD: cada integração ao `main` passa por `ruff` e `pytest` (GitHub Actions); a produção só recebe tags `vX.Y.Z`, quando a equipe decide | Implantar todo commit na produção | Evita implantar versão sem verificação e fixa uma versão conhecida em produção | Implantação de produção é manual, por tag | Aceita |
 
 ## Pontos em aberto
 
 - Autenticação e separação de contas de usuários reais: previsto para o Capítulo 13 (Segurança e Privacidade).
-- Implantação em servidor de nuvem acessível externamente: previsto para o Capítulo 14 (Implantação e Operação).
+- Implantação: Render, conforme A-10 e A-11; ver `OPERACAO.md`.
 
 ## Histórico de revisão
 
 - 2026-09-24: primeira versão do `ARQUITETURA.md` (Encontro 7).
 - 2026-11-30: correção do tamanho da equipe (3 pessoas), rotas de `/api/metas`, verificações de data e repetições (`RN-02`, `RN-03`) e decisão `A-05`.
+- 2026-12-02: decisões A-10 (plataforma) e A-11 (CI/CD).
