@@ -16,6 +16,24 @@
 | `DT-01` Extrair camada de consultas SQLite do `main.py` para módulo próprio | 2 | Arthur Sidarta | Próximo ciclo (`23/11` a `30/11`) |
 | `Cap. 16` Conferência cruzada final e roteiro da Review Final | 1 | Luis Henrique | Próximo ciclo (`23/11` a `30/11`) |
 
+- **Fechamento da Iteração 4 (`v1.0.0`):** `29/31 pts (93,5%)` entregues no projeto (`10/10` backlog funcional, `3/3` evolução Cap. 15 e Review Parcial, `16/16` modelagem, integração, testes/CI e `DT-02`). A dívida técnica `DT-01` (`0/2 pts`, prioridade `Low` no `QUADRO_TAREFAS.md`) foi formalmente adiada para pós-`v1.0.0` a fim de priorizar a correção do PR `#20`, o endpoint `/saude` e o fechamento estável da tag `v1.0.0`.
+
+### Retrospectiva Final (Review Final — Tabela 16.5)
+
+> **Premissa:** as métricas abaixo avaliam exclusivamente o processo da equipe, nunca pessoas.
+
+| Regra do `PROCESSO.md` | Histórico observado | Fonte | Conclusão |
+| :--- | :--- | :--- | :--- |
+| Iterações de 2 semanas | 4 iterações entregues no prazo (Iteração 4 em cadência semanal; `29/31 pts` entregues) | `ITERACOES.md` | **Funcionou** — cadência mantida até a `v1.0.0`; manter |
+| Verificação automática (CI) na DoD | 28 execuções no workflow `verificacao.yml`: 22 verdes e 6 falhas barradas antes da `v1.0.0` | GitHub Actions | **Funcionou** — pegou erros reais antes da integração; manter |
+| Integração frequente em ramos curtos | Mediana de `0,12 h` (~7 min) entre abertura e merge, mas 3 PRs longos (`#14`, `#15` e `#17`: 7 a 19 dias) | Pull Requests | **Parcial** — quebrar PRs grandes em entregas menores |
+| Revisão obrigatória de toda contribuição | Apenas `1/18` PRs mesclados com `Approve` formal (`#10`); o PR `#19` sobrescreveu ajustes exigindo o PR `#20` (risco de concorrência não previsto no `Descoberta.md`) | Pull Requests | **Falhou** — mudar ativando *branch protection* inclusive para administradores |
+| Retrospectiva por iteração | Apenas 1 de 4 iterações registrada anteriormente (Iteração 1) | `ITERACOES.md` | **Parcial** — balanço final de "manter e mudar" registrado agora no `PROCESSO.md` e no `ITERACOES.md` |
+
+#### O que manter e o que mudar
+- **Manter:** cadência fixa de iterações (2 semanas / semanal na reta final) e CI obrigatório (`verificacao.yml` com `ruff` e `pytest`) na Definição de Pronto.
+- **Mudar:** ativar *branch protection* obrigatória inclusive para administradores (exigindo `Approve` antes do merge e evitando sobrescritas como `#19` -> `#20`), quebrar PRs grandes em ramos curtos e registrar a retrospectiva ao fim de cada iteração.
+
 ---
 
 ## Iteração 3 (Encontros 10 a 12 — Marco: Qualidade Verificada)
