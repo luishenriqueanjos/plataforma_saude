@@ -9,17 +9,16 @@ from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import banco
+
 VERSAO = os.environ.get("VERSAO", "desenvolvimento")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "treinos.db")
 DB_PATH = os.environ.get("URL_DO_BANCO") or os.path.join(BASE_DIR, "treinos.db")
 HTML_PATH = os.path.join(BASE_DIR, "prototipo", "index.html")
 
 
 def get_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return banco.get_connection(DB_PATH)
 
 
 def init_db(reset=False):
@@ -27,121 +26,10 @@ def init_db(reset=False):
         os.remove(DB_PATH)
 
     conn = get_connection()
-    cur = conn.cursor()
-
-    cur.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS USUARIO (
-            id INTEGER PRIMARY KEY AUTOINCREMENT
-        );
-
-        CREATE TABLE IF NOT EXISTS TREINO (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            usuario_id INTEGER NOT NULL,
-            data TEXT NOT NULL,
-            FOREIGN KEY (usuario_id) REFERENCES USUARIO(id)
-        );
-
-        CREATE TABLE IF NOT EXISTS EXERCICIO (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            treino_id INTEGER NOT NULL,
-            nome TEXT NOT NULL,
-            FOREIGN KEY (treino_id) REFERENCES TREINO(id)
-        );
-
-        CREATE TABLE IF NOT EXISTS SERIE (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            exercicio_id INTEGER NOT NULL,
-            repeticoes INTEGER NOT NULL,
-            carga REAL NOT NULL,
-            FOREIGN KEY (exercicio_id) REFERENCES EXERCICIO(id)
-        );
-
-        CREATE TABLE IF NOT EXISTS META (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            usuario_id INTEGER NOT NULL,
-            tipo TEXT NOT NULL,
-            valor_diario REAL NOT NULL,
-            progresso_atual REAL NOT NULL DEFAULT 0,
-            FOREIGN KEY (usuario_id) REFERENCES USUARIO(id)
-        );
-
-        CREATE TABLE IF NOT EXISTS META_HISTORICO (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            usuario_id INTEGER NOT NULL,
-            data TEXT NOT NULL,
-            tipo TEXT NOT NULL,
-            quantidade REAL NOT NULL,
-            valor_acumulado REAL NOT NULL,
-            meta_diaria REAL NOT NULL,
-            modo TEXT NOT NULL,
-            FOREIGN KEY (usuario_id) REFERENCES USUARIO(id)
-        );
-        """
-    )
-
-    # Garante a coluna progresso_atual caso o banco tenha sido criado na versao anterior
-    colunas = [row["name"] for row in cur.execute("PRAGMA table_info(META)").fetchall()]
-    if "progresso_atual" not in colunas:
-        cur.execute(
-            "ALTER TABLE META ADD COLUMN progresso_atual REAL NOT NULL DEFAULT 0"
-        )
-
-    user = cur.execute("SELECT id FROM USUARIO WHERE id = 1").fetchone()
-    if not user:
-        cur.execute("INSERT INTO USUARIO (id) VALUES (1)")
-
-    count = cur.execute("SELECT COUNT(*) as total FROM TREINO").fetchone()["total"]
-    if count == 0:
-        cur.execute("INSERT INTO TREINO (usuario_id, data) VALUES (1, '2026-10-15')")
-        treino_id = cur.lastrowid
-        cur.execute(
-            "INSERT INTO EXERCICIO (treino_id, nome) VALUES (?, ?)",
-            (treino_id, "Supino reto"),
-        )
-        exercicio_id = cur.lastrowid
-        for _ in range(3):
-            cur.execute(
-                "INSERT INTO SERIE (exercicio_id, repeticoes, carga) VALUES (?, 10, 20.0)",
-                (exercicio_id,),
-            )
-
-    count_metas = cur.execute("SELECT COUNT(*) as total FROM META").fetchone()["total"]
-    if count_metas == 0:
-        cur.execute(
-            "INSERT INTO META (usuario_id, tipo, valor_diario, progresso_atual) VALUES (1, 'agua', 2000.0, 0.0)"
-        )
-        cur.execute(
-            "INSERT INTO META (usuario_id, tipo, valor_diario, progresso_atual) VALUES (1, 'sono', 8.0, 0.0)"
-        )
-
-    count_hist = cur.execute("SELECT COUNT(*) as total FROM META_HISTORICO").fetchone()[
-        "total"
-    ]
-    if count_hist == 0:
-        metas_existentes = cur.execute(
-            "SELECT tipo, valor_diario, progresso_atual FROM META WHERE usuario_id = 1 AND progresso_atual > 0"
-        ).fetchall()
-        hoje = date.today().isoformat()
-        for m in metas_existentes:
-            modo_padrao = "definir" if m["tipo"] == "sono" else "somar"
-            cur.execute(
-                """
-                INSERT INTO META_HISTORICO (usuario_id, data, tipo, quantidade, valor_acumulado, meta_diaria, modo)
-                VALUES (1, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    hoje,
-                    m["tipo"],
-                    float(m["progresso_atual"]),
-                    float(m["progresso_atual"]),
-                    float(m["valor_diario"]),
-                    modo_padrao,
-                ),
-            )
-
-    conn.commit()
-    conn.close()
+    try:
+        banco.inicializar_esquema_e_seed(conn)
+    finally:
+        conn.close()
 
 
 def calcular_volume(series):
@@ -337,48 +225,40 @@ def _validar_payload_treino(dados):
     return data_treino, (modo_multi, exercicios_validados), None
 
 
+def _resumir_exercicios(exercicios_lista):
+    """Formata exercicios, todas as series e nome resumo a partir de series validadas."""
+    exercicios_formatados = []
+    todas_series = []
+    for ex in exercicios_lista:
+        series = ex["series"]
+        todas_series.extend(series)
+        exercicios_formatados.append(
+            {
+                "nome": ex["nome"],
+                "total_series": len(series),
+                "volume_total": calcular_volume(series),
+                "series": series,
+            }
+        )
+
+    resumo_nome = (
+        exercicios_formatados[0]["nome"]
+        if len(exercicios_formatados) == 1
+        else " + ".join(e["nome"] for e in exercicios_formatados)
+    )
+    return exercicios_formatados, todas_series, resumo_nome
+
+
 def obter_treinos():
     conn = get_connection()
-    cur = conn.cursor()
-    treinos_rows = cur.execute(
-        "SELECT id, data FROM TREINO WHERE usuario_id = 1 ORDER BY data DESC, id DESC"
-    ).fetchall()
+    try:
+        treinos_brutos = banco.listar_treinos_brutos(conn)
+    finally:
+        conn.close()
 
     resultado = []
-    for t in treinos_rows:
-        ex_rows = cur.execute(
-            "SELECT id, nome FROM EXERCICIO WHERE treino_id = ? ORDER BY id ASC",
-            (t["id"],),
-        ).fetchall()
-        if not ex_rows:
-            continue
-
-        exercicios = []
-        todas_series = []
-        for ex in ex_rows:
-            series_rows = cur.execute(
-                "SELECT repeticoes, carga FROM SERIE WHERE exercicio_id = ? ORDER BY id ASC",
-                (ex["id"],),
-            ).fetchall()
-            series = [
-                {"repeticoes": s["repeticoes"], "carga": s["carga"]}
-                for s in series_rows
-            ]
-            todas_series.extend(series)
-            exercicios.append(
-                {
-                    "nome": ex["nome"],
-                    "total_series": len(series),
-                    "volume_total": calcular_volume(series),
-                    "series": series,
-                }
-            )
-
-        resumo_nome = (
-            exercicios[0]["nome"]
-            if len(exercicios) == 1
-            else " + ".join(e["nome"] for e in exercicios)
-        )
+    for t in treinos_brutos:
+        exercicios, todas_series, resumo_nome = _resumir_exercicios(t["exercicios"])
         resultado.append(
             {
                 "id": t["id"],
@@ -391,8 +271,6 @@ def obter_treinos():
                 "series": todas_series,
             }
         )
-
-    conn.close()
     return resultado
 
 
@@ -402,49 +280,21 @@ def salvar_novo_treino(dados):
         return erro
     modo_multi, exercicios_validados = parsed
 
-    todas_series = [s for ex in exercicios_validados for s in ex["series"]]
-    volume_total = calcular_volume(todas_series)
-
     conn = get_connection()
-    cur = conn.cursor()
-    cur.execute("INSERT INTO TREINO (usuario_id, data) VALUES (1, ?)", (data_treino,))
-    treino_id = cur.lastrowid
+    try:
+        treino_id = banco.inserir_treino(conn, data_treino, exercicios_validados)
+    finally:
+        conn.close()
 
-    exercicios_salvos = []
-    for ex in exercicios_validados:
-        cur.execute(
-            "INSERT INTO EXERCICIO (treino_id, nome) VALUES (?, ?)",
-            (treino_id, ex["nome"]),
-        )
-        exercicio_id = cur.lastrowid
-        for s in ex["series"]:
-            cur.execute(
-                "INSERT INTO SERIE (exercicio_id, repeticoes, carga) VALUES (?, ?, ?)",
-                (exercicio_id, s["repeticoes"], s["carga"]),
-            )
-        exercicios_salvos.append(
-            {
-                "nome": ex["nome"],
-                "total_series": len(ex["series"]),
-                "volume_total": calcular_volume(ex["series"]),
-                "series": ex["series"],
-            }
-        )
-
-    conn.commit()
-    conn.close()
-
-    resumo_nome = (
-        exercicios_salvos[0]["nome"]
-        if len(exercicios_salvos) == 1
-        else " + ".join(ex["nome"] for ex in exercicios_salvos)
+    exercicios_salvos, todas_series, resumo_nome = _resumir_exercicios(
+        exercicios_validados
     )
     resposta = {
         "id": treino_id,
         "data": data_treino,
         "exercicio": resumo_nome,
         "total_series": len(todas_series),
-        "volume_total": volume_total,
+        "volume_total": calcular_volume(todas_series),
         "series": todas_series,
         "mensagem": "Treino registrado com sucesso.",
     }
@@ -462,55 +312,18 @@ def atualizar_treino(treino_id, dados):
     _, exercicios_validados = parsed
 
     conn = get_connection()
-    cur = conn.cursor()
-    existente = cur.execute(
-        "SELECT id FROM TREINO WHERE id = ? AND usuario_id = 1", (treino_id,)
-    ).fetchone()
-    if not existente:
+    try:
+        atualizado = banco.atualizar_treino_db(
+            conn, treino_id, data_treino, exercicios_validados
+        )
+    finally:
         conn.close()
+
+    if not atualizado:
         return 404, {"erro": "Treino não encontrado."}
 
-    cur.execute(
-        "UPDATE TREINO SET data = ? WHERE id = ? AND usuario_id = 1",
-        (data_treino, treino_id),
-    )
-    ex_antigos = cur.execute(
-        "SELECT id FROM EXERCICIO WHERE treino_id = ?", (treino_id,)
-    ).fetchall()
-    for ex_row in ex_antigos:
-        cur.execute("DELETE FROM SERIE WHERE exercicio_id = ?", (ex_row["id"],))
-    cur.execute("DELETE FROM EXERCICIO WHERE treino_id = ?", (treino_id,))
-
-    exercicios_salvos = []
-    todas_series = []
-    for ex in exercicios_validados:
-        cur.execute(
-            "INSERT INTO EXERCICIO (treino_id, nome) VALUES (?, ?)",
-            (treino_id, ex["nome"]),
-        )
-        exercicio_id = cur.lastrowid
-        for s in ex["series"]:
-            cur.execute(
-                "INSERT INTO SERIE (exercicio_id, repeticoes, carga) VALUES (?, ?, ?)",
-                (exercicio_id, s["repeticoes"], s["carga"]),
-            )
-            todas_series.append(s)
-        exercicios_salvos.append(
-            {
-                "nome": ex["nome"],
-                "total_series": len(ex["series"]),
-                "volume_total": calcular_volume(ex["series"]),
-                "series": ex["series"],
-            }
-        )
-
-    conn.commit()
-    conn.close()
-
-    resumo_nome = (
-        exercicios_salvos[0]["nome"]
-        if len(exercicios_salvos) == 1
-        else " + ".join(ex["nome"] for ex in exercicios_salvos)
+    exercicios_salvos, todas_series, resumo_nome = _resumir_exercicios(
+        exercicios_validados
     )
     return 200, {
         "id": treino_id,
@@ -528,23 +341,13 @@ def atualizar_treino(treino_id, dados):
 def excluir_treino(treino_id):
     """Exclui fisicamente um treino e seus exercicios/series vinculados."""
     conn = get_connection()
-    cur = conn.cursor()
-    existente = cur.execute(
-        "SELECT id FROM TREINO WHERE id = ? AND usuario_id = 1", (treino_id,)
-    ).fetchone()
-    if not existente:
+    try:
+        excluido = banco.excluir_treino_db(conn, treino_id)
+    finally:
         conn.close()
-        return 404, {"erro": "Treino não encontrado."}
 
-    ex_rows = cur.execute(
-        "SELECT id FROM EXERCICIO WHERE treino_id = ?", (treino_id,)
-    ).fetchall()
-    for ex_row in ex_rows:
-        cur.execute("DELETE FROM SERIE WHERE exercicio_id = ?", (ex_row["id"],))
-    cur.execute("DELETE FROM EXERCICIO WHERE treino_id = ?", (treino_id,))
-    cur.execute("DELETE FROM TREINO WHERE id = ? AND usuario_id = 1", (treino_id,))
-    conn.commit()
-    conn.close()
+    if not excluido:
+        return 404, {"erro": "Treino não encontrado."}
 
     return 200, {"mensagem": "Treino excluído com sucesso.", "id": treino_id}
 
@@ -556,37 +359,20 @@ def obter_ultimo_exercicio(nome_exercicio):
         return {"encontrado": False, "exercicio": "", "series": []}
 
     conn = get_connection()
-    cur = conn.cursor()
-    row = cur.execute(
-        """
-        SELECT t.id AS treino_id, t.data AS data, e.id AS exercicio_id, e.nome AS nome
-        FROM EXERCICIO e
-        JOIN TREINO t ON t.id = e.treino_id
-        WHERE t.usuario_id = 1 AND LOWER(TRIM(e.nome)) = LOWER(TRIM(?))
-        ORDER BY t.data DESC, t.id DESC, e.id DESC
-        LIMIT 1
-        """,
-        (alvo,),
-    ).fetchone()
-    if not row:
+    try:
+        registro = banco.buscar_ultimo_exercicio(conn, alvo)
+    finally:
         conn.close()
+
+    if not registro:
         return {"encontrado": False, "exercicio": alvo, "series": []}
 
-    series_rows = cur.execute(
-        "SELECT repeticoes, carga FROM SERIE WHERE exercicio_id = ? ORDER BY id ASC",
-        (row["exercicio_id"],),
-    ).fetchall()
-    conn.close()
-
-    series = [
-        {"repeticoes": int(s["repeticoes"]), "carga": float(s["carga"])}
-        for s in series_rows
-    ]
+    series = registro["series"]
     return {
         "encontrado": True,
-        "treino_id": row["treino_id"],
-        "data": row["data"],
-        "exercicio": row["nome"],
+        "treino_id": registro["treino_id"],
+        "data": registro["data"],
+        "exercicio": registro["nome"],
         "total_series": len(series),
         "volume_total": round(calcular_volume(series), 2),
         "series": series,
@@ -596,46 +382,26 @@ def obter_ultimo_exercicio(nome_exercicio):
 def obter_exercicios_cadastrados():
     """Retorna lista unica de nomes de exercicios ja utilizados nos treinos."""
     conn = get_connection()
-    cur = conn.cursor()
-    rows = cur.execute(
-        """
-        SELECT DISTINCT TRIM(e.nome) AS nome
-        FROM EXERCICIO e
-        JOIN TREINO t ON t.id = e.treino_id
-        WHERE t.usuario_id = 1 AND TRIM(e.nome) != ''
-        """
-    ).fetchall()
-    conn.close()
+    try:
+        nomes = banco.listar_nomes_exercicios(conn)
+    finally:
+        conn.close()
 
     unicos = {}
-    for r in rows:
-        chave = r["nome"].lower()
+    for nome in nomes:
+        chave = nome.lower()
         if chave not in unicos:
-            unicos[chave] = r["nome"]
+            unicos[chave] = nome
     return sorted(unicos.values(), key=lambda n: n.lower())
 
 
 def obter_evolucao_cargas(nome_exercicio=None):
     """Agrega serie historica (carga maxima, 1RM Epley e volume total) por exercicio."""
     conn = get_connection()
-    cur = conn.cursor()
-    rows = cur.execute(
-        """
-        SELECT
-            t.id AS treino_id,
-            t.data AS data,
-            e.id AS exercicio_id,
-            e.nome AS exercicio,
-            s.repeticoes AS repeticoes,
-            s.carga AS carga
-        FROM TREINO t
-        JOIN EXERCICIO e ON e.treino_id = t.id
-        JOIN SERIE s ON s.exercicio_id = e.id
-        WHERE t.usuario_id = 1
-        ORDER BY t.data ASC, t.id ASC, e.id ASC, s.id ASC
-        """
-    ).fetchall()
-    conn.close()
+    try:
+        rows = banco.listar_series_evolucao(conn)
+    finally:
+        conn.close()
 
     contagem_por_nome = {}
     nome_canonico = {}
@@ -746,11 +512,10 @@ def obter_evolucao_cargas(nome_exercicio=None):
 
 def obter_metas():
     conn = get_connection()
-    cur = conn.cursor()
-    rows = cur.execute(
-        "SELECT id, tipo, valor_diario, progresso_atual FROM META WHERE usuario_id = 1"
-    ).fetchall()
-    conn.close()
+    try:
+        rows = banco.listar_metas(conn)
+    finally:
+        conn.close()
 
     metas = {}
     for r in rows:
@@ -796,25 +561,10 @@ def salvar_metas(dados):
         }
 
     conn = get_connection()
-    cur = conn.cursor()
-
-    for tipo, valor in (("agua", meta_agua), ("sono", meta_sono)):
-        existente = cur.execute(
-            "SELECT id FROM META WHERE usuario_id = 1 AND tipo = ?", (tipo,)
-        ).fetchone()
-        if existente:
-            cur.execute(
-                "UPDATE META SET valor_diario = ?, progresso_atual = 0 WHERE id = ?",
-                (valor, existente["id"]),
-            )
-        else:
-            cur.execute(
-                "INSERT INTO META (usuario_id, tipo, valor_diario, progresso_atual) VALUES (1, ?, ?, 0)",
-                (tipo, valor),
-            )
-
-    conn.commit()
-    conn.close()
+    try:
+        banco.salvar_metas_db(conn, meta_agua, meta_sono)
+    finally:
+        conn.close()
 
     return 201, {
         "mensagem": "Metas diárias registradas com sucesso.",
@@ -865,59 +615,39 @@ def registrar_progresso_meta(dados):
         }
 
     conn = get_connection()
-    cur = conn.cursor()
-    meta = cur.execute(
-        "SELECT id, valor_diario, progresso_atual FROM META WHERE usuario_id = 1 AND tipo = ?",
-        (tipo,),
-    ).fetchone()
+    try:
+        meta = banco.buscar_meta_por_tipo(conn, tipo)
+        if not meta:
+            return 404, {
+                "erro": "Meta não encontrada.",
+                "detalhe": "Cadastre a meta diária antes de registrar o progresso.",
+            }
 
-    if not meta:
-        conn.close()
-        return 404, {
-            "erro": "Meta não encontrada.",
-            "detalhe": "Cadastre a meta diária antes de registrar o progresso.",
-        }
-
-    data_registro = (dados.get("data") or "").strip() or date.today().isoformat()
-    meta_diaria = float(meta["valor_diario"])
-    novo_progresso = (
-        quantidade
-        if modo == "definir"
-        else round(float(meta["progresso_atual"]) + quantidade, 2)
-    )
-    if tipo == "sono" and novo_progresso > 24:
-        conn.close()
-        return 400, {
-            "erro": "Limite diário excedido.",
-            "detalhe": "O total de sono no mesmo dia não pode ultrapassar 24 horas.",
-        }
-
-    cur.execute(
-        "UPDATE META SET progresso_atual = ? WHERE id = ?",
-        (novo_progresso, meta["id"]),
-    )
-
-    if modo == "definir":
-        # Substitui quaisquer registros do mesmo dia para este tipo (inclusive cochilos anteriores)
-        cur.execute(
-            """
-            DELETE FROM META_HISTORICO
-            WHERE usuario_id = 1 AND data = ? AND tipo = ?
-            """,
-            (data_registro, tipo),
+        data_registro = (dados.get("data") or "").strip() or date.today().isoformat()
+        meta_diaria = float(meta["valor_diario"])
+        novo_progresso = (
+            quantidade
+            if modo == "definir"
+            else round(float(meta["progresso_atual"]) + quantidade, 2)
         )
+        if tipo == "sono" and novo_progresso > 24:
+            return 400, {
+                "erro": "Limite diário excedido.",
+                "detalhe": "O total de sono no mesmo dia não pode ultrapassar 24 horas.",
+            }
 
-    cur.execute(
-        """
-        INSERT INTO META_HISTORICO (usuario_id, data, tipo, quantidade, valor_acumulado, meta_diaria, modo)
-        VALUES (1, ?, ?, ?, ?, ?, ?)
-        """,
-        (data_registro, tipo, quantidade, novo_progresso, meta_diaria, modo),
-    )
-    registro_id = cur.lastrowid
-
-    conn.commit()
-    conn.close()
+        registro_id = banco.registrar_progresso_db(
+            conn,
+            meta["id"],
+            data_registro,
+            tipo,
+            quantidade,
+            novo_progresso,
+            meta_diaria,
+            modo,
+        )
+    finally:
+        conn.close()
 
     return 200, {
         "mensagem": "Progresso atualizado com sucesso.",
@@ -936,49 +666,19 @@ def desfazer_progresso_meta(dados):
     )
 
     conn = get_connection()
-    cur = conn.cursor()
-    if registro_id is not None:
-        reg = cur.execute(
-            "SELECT * FROM META_HISTORICO WHERE id = ? AND usuario_id = 1",
-            (registro_id,),
-        ).fetchone()
-    else:
-        reg = cur.execute(
-            """
-            SELECT * FROM META_HISTORICO
-            WHERE usuario_id = 1 AND tipo = ?
-            ORDER BY id DESC LIMIT 1
-            """,
-            (tipo,),
-        ).fetchone()
-
-    if not reg:
+    try:
+        desfeito_id = banco.desfazer_progresso_db(
+            conn, tipo, registro_id, date.today().isoformat()
+        )
+    finally:
         conn.close()
+
+    if desfeito_id is None:
         return 404, {"erro": "Nenhum registro recente para desfazer."}
-
-    cur.execute("DELETE FROM META_HISTORICO WHERE id = ?", (reg["id"],))
-
-    meta = cur.execute(
-        "SELECT id, progresso_atual FROM META WHERE usuario_id = 1 AND tipo = ?",
-        (reg["tipo"],),
-    ).fetchone()
-    if meta:
-        hoje_iso = date.today().isoformat()
-        if reg["data"] == hoje_iso:
-            novo_prog = max(
-                0.0, round(float(meta["progresso_atual"]) - float(reg["quantidade"]), 2)
-            )
-            cur.execute(
-                "UPDATE META SET progresso_atual = ? WHERE id = ?",
-                (novo_prog, meta["id"]),
-            )
-
-    conn.commit()
-    conn.close()
 
     return 200, {
         "mensagem": "Registro desfeito com sucesso.",
-        "desfeito_id": reg["id"],
+        "desfeito_id": desfeito_id,
         "metas": obter_metas(),
     }
 
@@ -994,27 +694,10 @@ def obter_historico_metas(tipo_filtro=None):
         }
 
     conn = get_connection()
-    cur = conn.cursor()
-    if filtro:
-        rows = cur.execute(
-            """
-            SELECT id, data, tipo, quantidade, valor_acumulado, meta_diaria, modo
-            FROM META_HISTORICO
-            WHERE usuario_id = 1 AND tipo = ?
-            ORDER BY data ASC, id ASC
-            """,
-            (filtro,),
-        ).fetchall()
-    else:
-        rows = cur.execute(
-            """
-            SELECT id, data, tipo, quantidade, valor_acumulado, meta_diaria, modo
-            FROM META_HISTORICO
-            WHERE usuario_id = 1
-            ORDER BY data ASC, id ASC
-            """
-        ).fetchall()
-    conn.close()
+    try:
+        rows = banco.listar_historico_metas(conn, filtro)
+    finally:
+        conn.close()
 
     registros = []
     por_data = {}
@@ -1136,13 +819,16 @@ class PlataformaHandler(BaseHTTPRequestHandler):
         params = parse_qs(parsed.query)
 
         if parsed.path == "/saude":
+            conn = None
             try:
                 conn = get_connection()
-                conn.execute("SELECT 1")
-                conn.close()
+                banco.verificar_conexao(conn)
             except sqlite3.Error:
                 self._send_json(503, {"erro": "banco_indisponivel"})
                 return
+            finally:
+                if conn is not None:
+                    conn.close()
             self._send_json(200, {"situacao": "ok", "versao": VERSAO})
             return
 
