@@ -17,6 +17,7 @@
 | `Cap. 16` Conferência cruzada final e roteiro da Review Final | 1 | Luis Henrique | Próximo ciclo (`23/11` a `30/11`) |
 
 - **Fechamento da Iteração 4 (`v1.0.0`):** `29/31 pts (93,5%)` entregues no projeto (`10/10` backlog funcional, `3/3` evolução Cap. 15 e Review Parcial, `16/16` modelagem, integração, testes/CI e `DT-02`). A dívida técnica `DT-01` (`0/2 pts`, prioridade `Low` no `QUADRO_TAREFAS.md`) foi formalmente adiada para pós-`v1.0.0` a fim de priorizar a correção do PR `#20`, o endpoint `/saude` e o fechamento estável da tag `v1.0.0`.
+- **Pagamento de `DT-01` (Pós-`v1.0.0`):** extração da camada de persistência SQLite de `main.py` para `banco.py` (`2/2 pts`, Arthur Sidarta), elevando a entrega consolidada para `31/31 pts`, acompanhada da suíte `tests/test_backend_exclusao.py` e sincronização do `contrato/operacoes.md`.
 
 ### Retrospectiva Final (Review Final — Tabela 16.5)
 
@@ -72,7 +73,7 @@ xychart-beta
 
 | ID | Dívida | Origem | Custo de carregar | Custo de pagar | Gatilho | Reserva Iteração 3? |
 | :--- | :--- | :--- | :--- | :--- | :--- | :---: |
-| `DT-01` | Consultas SQLite e servidor HTTP no mesmo arquivo (`main.py`) | Atalho na Iteração 2 para agilizar a entrega da Review Parcial | 1 ponto extra por nova rota devido ao tamanho do arquivo | 2 pontos | Antes de adicionar autenticação (Cap. 13) | Não (planejada pós-Cap. 12) |
+| `DT-01` | Consultas SQLite e servidor HTTP no mesmo arquivo (`main.py`) | Atalho na Iteração 2 para agilizar a entrega da Review Parcial | 1 ponto extra por nova rota devido ao tamanho do arquivo | 2 pontos | Antes de adicionar autenticação (Cap. 13) | Não (paga pós-`v1.0.0` via `banco.py`) |
 | `DT-02` | Caminho do banco `DB_PATH` fixo na conexão sem isolamento automático para testes | Pressa na construção inicial do banco SQLite | 1 ponto por bateria de teste (risco de sujar o banco local) | 1 ponto | Ao criar os testes de integração da API (Cap. 12) | **Sim (Paga na Iteração 3 via fixture `pytest`)** |
 | `DT-03` | Formulário de treino restrito a 1 exercício por requisição na UI inicial | Simplificação do MVP para o Encontro 9 | 0,5 ponto ao testar histórico de treinos compostos | 2 pontos | Na etapa de evolução do sistema (Cap. 15) | Não |
 

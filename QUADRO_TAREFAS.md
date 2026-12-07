@@ -11,12 +11,12 @@
 kanban
   todo["A Fazer (Ciclo 23/11 a 30/11)"]
     hu03_evol["Painel semanal de água e sono, sono decimal/cochilo e modal de metas (1 pt)"]@{ ticket: "23-30/11", assigned: "Arthur", priority: "High" }
-    dt01["Extrair consultas SQLite do main.py para módulo próprio (2 pts)"]@{ ticket: "23-30/11", assigned: "Arthur", priority: "Low" }
     cap16["Revisão final de documentação, conferência cruzada e roteiro final (1 pt)"]@{ ticket: "23-30/11", assigned: "Luis", priority: "High" }
   inProgress["Em Andamento (Prazo: Seg 23/11)"]
     dt03["Treino multiexercício, autocomplete, sessão anterior e CRUD (2 pts)"]@{ ticket: "Até 23/11", assigned: "Arthur", priority: "High" }
     hu04["Gráfico de evolução de cargas: Carga Máxima, 1RM e Volume (2 pts)"]@{ ticket: "Até 23/11", assigned: "Samuel", priority: "High" }
-  inReview["Em Revisão (Prazo: Seg 23/11)"]
+  inReview["Em Revisão"]
+    dt01["Extrair consultas SQLite do main.py para banco.py (2 pts)"]@{ ticket: "DT-01", assigned: "Arthur", priority: "Low" }
     cap12_rev["Conferência cruzada do Marco 3 e revisão dos PRs de testes (1 pt)"]@{ ticket: "Até 23/11", assigned: "Luis", priority: "High" }
   done["Concluído (Até Seg 16/11)"]
     hu01["Modelagem SQLite, rota POST /api/treinos e tela de recusa 400 (3 pts)"]@{ ticket: "HU-01", assigned: "Arthur", priority: "Very High" }
