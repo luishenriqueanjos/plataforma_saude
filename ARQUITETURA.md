@@ -4,7 +4,7 @@
 
 Diagrama em `diagrams/arquitetura.mmd`.
 
-O sistema adota uma arquitetura web cliente-servidor organizada como um **monólito modular** em Python (`main.py` com servidor HTTP e API JSON), com interface web no navegador (HTML/CSS/JS) e persistência relacional em banco de dados SQLite (`treinos.db`).
+O sistema adota uma arquitetura web cliente-servidor organizada como um **monólito modular** em Python (`main.py` com servidor HTTP, validações e regras de negócio; `banco.py` com a camada de persistência e consultas SQLite — `DT-01`), com interface web no navegador (HTML/CSS/JS) e banco relacional SQLite (`treinos.db` ou caminho configurado via `URL_DO_BANCO`).
 
 ## Responsabilidades
 
@@ -63,3 +63,4 @@ Operações documentadas em `contrato/operacoes.md`, com exemplos de respostas J
 - 2026-09-24: primeira versão do `ARQUITETURA.md` (Encontro 7).
 - 2026-11-30: correção do tamanho da equipe (3 pessoas), rotas de `/api/metas`, verificações de data e repetições (`RN-02`, `RN-03`) e decisão `A-05`.
 - 2026-12-02: decisões A-10 (plataforma) e A-11 (CI/CD).
+- 2026-12-07: extração da camada de persistência SQLite de `main.py` para `banco.py` (`DT-01`).

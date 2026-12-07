@@ -75,7 +75,7 @@ Para os campos de **Repetições**, **Carga (kg)** (`RN-02`) e **Metas de Água/
 ### Execução
 - **Suíte automatizada:** `pytest` (na raiz do repositório): unidade (`tests/test_unidade.py`), integração por função e HTTP (`tests/test_api_treinos.py`, `tests/test_backend_*.py`) e validações de consistência e robustez do servidor (`tests/test_validacoes_consistencia.py`).
 - **Verificador de estilo e formatação:** `ruff format --check .` e `ruff check .`.
-- **Cobertura:** `pytest --cov=main --cov-report=term-missing`.
+- **Cobertura:** `pytest --cov=main --cov=banco --cov-report=term-missing`.
 - **Integração contínua:** `.github/workflows/verificacao.yml`, executando a cada Pull Request e a cada push na `main`.
 
 ### Casos e onde são verificados
@@ -100,6 +100,6 @@ Para os campos de **Repetições**, **Carga (kg)** (`RN-02`) e **Metas de Água/
 - **Renderização visual das barras de progresso CSS:** Verificada manualmente no navegador.
 
 ### Leitura do Relatório de Cobertura
-- Cobertura medida em 30/11/2026: **89%** de `main.py` (`517` instruções, `57` não cobertas), com `pytest --cov=main --cov-report=term-missing`.
-- As linhas não cobertas concentram-se em ramos de erro de `obter_evolucao_cargas`, `registrar_progresso_meta`, `desfazer_progresso_meta`, `atualizar_treino` e `excluir_treino`, em trechos do `PlataformaHandler` (`do_GET`, `do_POST`, `do_PUT`, `do_DELETE`) e no bloco `if __name__ == "__main__":`, que sobe o servidor interativo e é verificado no teste de sistema manual.
-- A cobertura anterior de `70%` não correspondia ao que este documento afirmava ("integralmente exercitadas"); o handler HTTP e os erros de validação passaram a ter testes em `tests/test_validacoes_consistencia.py`.
+- Cobertura medida em 07/12/2026: **96%** combinada entre `banco.py` (**96%**, `150` instruções, `6` não cobertas) e `main.py` (**96%**, `441` instruções, `16` não cobertas), com `pytest --cov=main --cov=banco --cov-report=term-missing` (`90 passed`).
+- Os casos adicionados em `tests/test_backend_exclusao.py` passaram a cobrir a exclusão em cascata no SQLite, rotas HTTP `PUT`/`DELETE /api/treinos/<id>`, `POST /api/metas/desfazer`, `/api/exercicios`, `/api/treinos/ultimo-exercicio`, limites superiores de metas e respostas `404` de rota inexistente; as linhas não cobertas remanescentes concentram-se no bloco `if __name__ == "__main__":` de `main.py` e em ramos defensivos de migração de banco legado.
+- Cobertura anterior medida em 30/11/2026: **89%** de `main.py` (`517` instruções, `57` não cobertas).

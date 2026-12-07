@@ -45,10 +45,15 @@
 
 ## 2.1. Editar ou excluir treino registrado (`PUT` / `DELETE /api/treinos/<id>`)
 
-- **`PUT /api/treinos/<id>`:** atualiza data, exercícios e séries do treino existente (`200 OK`, `400 Bad Request` ou `404 Not Found`).
-- **`DELETE /api/treinos/<id>`:** exclui o treino e todas as séries/exercícios vinculados (`200 OK` ou `404 Not Found`).
-- **`GET /api/treinos/ultimo-exercicio?nome=...`:** recupera as séries da sessão mais recente do exercício informado para servir de referência no formulário.
-- **`GET /api/exercicios`:** lista os nomes únicos dos exercícios já cadastrados nos treinos para o autocomplete.
+- **`PUT /api/treinos/<id>`:** atualiza data, exercícios e séries do treino existente:
+  - `200 OK`: retorna o treino atualizado com `volume_total`, `exercicios` e `"mensagem": "Treino atualizado com sucesso."`.
+  - `400 Bad Request`: falha de validação (`"Dados incompletos."` ou `"Dados inválidos."`), preservando o registro anterior.
+  - `404 Not Found`: `{ "erro": "Treino não encontrado." }` (ou `{ "erro": "Rota não encontrada." }` se `<id>` não for numérico).
+- **`DELETE /api/treinos/<id>`:** exclui fisicamente em cascata as linhas vinculadas de `SERIE`, `EXERCICIO` e `TREINO` por `id`:
+  - `200 OK`: `{ "mensagem": "Treino excluído com sucesso.", "id": 2 }`.
+  - `404 Not Found`: `{ "erro": "Treino não encontrado." }` (ou `{ "erro": "Rota não encontrada." }` se `<id>` não for numérico).
+- **`GET /api/treinos/ultimo-exercicio?nome=...`:** recupera as séries da sessão mais recente do exercício informado para servir de referência no formulário (`encontrado: true/false`).
+- **`GET /api/exercicios`:** lista os nomes únicos dos exercícios já cadastrados nos treinos para o autocomplete (`{ "exercicios": [...] }`).
 
 ---
 
@@ -75,7 +80,7 @@
 
 - **Respostas previstas:**
   - `201 Created`: metas gravadas na tabela `META` e progresso reiniciado em zero (`CA-03.1`; exemplo em `contrato/exemplos/metas-criadas.json`).
-  - `400 Bad Request`: valores vazios ou menores/iguais a zero (`CA-03.3`; exemplo em `contrato/exemplos/erro-meta-invalida.json`).
+  - `400 Bad Request`: valores vazios, não numéricos ou menores/iguais a zero (`"Meta inválida."`; exemplo em `contrato/exemplos/erro-meta-invalida.json`), ou acima dos limites máximos (`agua_ml > 20000` ou `sono_horas > 24` retorna `"Meta fora do limite."`).
 
 ---
 
@@ -98,7 +103,7 @@
   - `"definir"`: define diretamente `progresso_atual = quantidade` (ideal para registrar o total de horas dormidas no dia de uma só vez).
 - **Respostas previstas:**
   - `200 OK`: atualiza a coluna `progresso_atual` na tabela `META` e retorna o novo percentual calculado (limitado a `100%` para exibição, mantendo o valor acumulado real).
-  - `400 Bad Request`: `tipo` diferente de `"agua"`/`"sono"`, `modo` inválido ou `quantidade` vazia, não numérica ou menor/igual a zero (`CA-03.3`).
+  - `400 Bad Request`: `tipo` diferente de `"agua"`/`"sono"` (`"Tipo inválido."`), `modo` inválido (`"Modo inválido."`), `quantidade` vazia, não numérica, menor/igual a zero ou acima do teto por registro (`agua > 10000`, `sono > 24` -> `"Valor inválido."`), ou soma diária de sono acima de 24 horas (`"Limite diário excedido."`).
   - `404 Not Found`: meta diária correspondente ainda não cadastrada na tabela `META`.
 
 ---
@@ -108,6 +113,7 @@
 - **Método e caminho:** `POST /api/metas/desfazer`
 - **Corpo da requisição (JSON):** `{ "tipo": "agua", "id": 12 }` (`id` opcional; se omitido, desfaz o último registro do `tipo`).
 - **Resposta `200 OK`:** remove o registro de `META_HISTORICO`, ajusta `progresso_atual` do dia e devolve o estado atualizado das metas.
+- **Resposta `404 Not Found`:** `{ "erro": "Nenhum registro recente para desfazer." }` quando não há registro compatível.
 
 ---
 
@@ -124,6 +130,15 @@
 - **Método e caminho:** `GET /api/treinos/evolucao?exercicio=Supino%20reto`
 - **Critérios atendidos:** `CA-04.1`, `CA-04.2`
 - **Resposta `200 OK`:** retorna os exercícios disponíveis, a série cronológica por sessão (`carga_maxima`, `carga_media`, `volume_total`, `total_series`), resumo de variação e a flag `dados_suficientes` (`true` quando houver `>= 2` sessões; exemplo em `contrato/exemplos/evolucao-exercicio.json`).
+
+---
+
+## 7.1. Verificação de saúde da aplicação (`GET /saude`)
+
+- **Método e caminho:** `GET /saude`
+- **Respostas previstas:**
+  - `200 OK`: `{ "situacao": "ok", "versao": "v1.0.0" }` (valor da variável de ambiente `VERSAO`, padrão `"desenvolvimento"`), após confirmar consulta mínima (`SELECT 1`) no SQLite.
+  - `503 Service Unavailable`: `{ "erro": "banco_indisponivel" }` quando a conexão com o SQLite falha.
 
 ---
 
