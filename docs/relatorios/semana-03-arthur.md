@@ -3,7 +3,7 @@
 - **Responsável pela trilha:** Arthur Sidarta Fernandes de Souza Lima (`@Sidrata`)
 - **Tarefas do Quadro:** `DT-01` (Extração da camada SQLite do `main.py` para `banco.py`), consolidação de `T-ARTHUR-S03`–`T-ARTHUR-S06` e complemento de `T-ARTHUR-S04` (`tests/test_backend_exclusao.py` e contrato da API)
 - **Branch:** `feature/arthur-semana-03-dt01-persistencia-exclusao`
-- **Pull Request:** _a vincular após abertura do PR_
+- **Pull Request:** [PR #22](https://github.com/luishenriqueanjos/plataforma_saude/pull/22)
 - **Declaração de uso de IA:** Este artefato e o código-fonte associado foram desenvolvidos com assistência de agente autônomo de IA (Antigravity / Gemini), sob supervisão e revisão da trilha de Banco de Dados, Backend, API e Testes atribuída a Arthur Sidarta.
 
 ---
